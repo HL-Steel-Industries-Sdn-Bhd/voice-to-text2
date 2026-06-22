@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>语音转文字 · 精准防重复版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: linear-gradient(145deg, #f0f5fe 0%, #dce6f2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+      padding: 16px;
+      margin: 0;
+    }
+    .card {
+      max-width: 720px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 48px;
+      padding: 32px 28px;
+      box-shadow: 0 20px 40px rgba(0, 20, 40, 0.12), 0 8px 24px rgba(0, 0, 0, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      transition: all 0.2s ease;
+    }
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      color: #0a2940;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      letter-spacing: -0.3px;
+    }
+    .sub {
+      color: #2a577a;
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+      border-left: 4px solid #3d8bcb;
+      padding-left: 16px;
+      background: rgba(61, 139, 203, 0.06);
+      border-radius: 0 12px 12px 0;
+      line-height: 1.5;
+    }
+    .lang-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      background: rgba(200, 215, 235, 0.4);
+      padding: 10px 16px;
+      border-radius: 60px;
+      margin-bottom: 24px;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .lang-controls label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      color: #1a405b;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.3);
+      padding: 5px 14px 5px 10px;
+      border-radius: 40px;
+      transition: 0.2s;
+      border: 1px solid transparent;
+      font-size: 0.9rem;
+    }
+    .lang-controls label:hover {
+      background: rgba(255, 255, 255, 0.7);
+      border-color: #7ba9d6;
+    }
+    .lang-controls input[type="radio"] {
+      accent-color: #1f6caf;
+      width: 16px;
+      height: 16px;
+      margin-right: 2px;
+      cursor: pointer;
+    }
+    .mic-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 4px 0 14px 0;
+    }
+    .mic-btn {
+      background: #1f6caf;
+      border: none;
+      color: white;
+      font-size: 2.4rem;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 24px -6px rgba(28, 78, 128, 0.35);
+      transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1);
+      cursor: pointer;
+      touch-action: manipulation;
+      background: radial-gradient(circle at 30% 30%, #3d8bcb, #1a5a8f);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+    .mic-btn:active {
+      transform: scale(0.92);
+      box-shadow: 0 6px 12px -2px rgba(18, 52, 88, 0.5);
+    }
+    .mic-btn.listening {
+      background: radial-gradient(circle at 30% 30%, #e6535a, #b13a40);
+      box-shadow: 0 0 0 6px rgba(220, 70, 70, 0.2);
+      animation: pulse 1.3s infinite;
+      border-color: #ffb3b3;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(200, 60, 60, 0.25); }
+      70% { box-shadow: 0 0 0 18px rgba(200, 60, 60, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(200, 60, 60, 0); }
+    }
+    .mic-btn:disabled {
+      opacity: 0.5;
+      transform: scale(0.96);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      cursor: not-allowed;
+      background: #7f9bb5;
+    }
+    .status-badge {
+      margin-top: 14px;
+      font-size: 0.9rem;
+      background: rgba(0, 0, 0, 0.02);
+      padding: 6px 18px;
+      border-radius: 40px;
+      color: #1f4870;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      border: 1px solid rgba(70, 130, 200, 0.1);
+      min-height: 2.2em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .text-output {
+      background: white;
+      border-radius: 28px;
+      padding: 22px 24px;
+      margin: 18px 0 10px 0;
+      min-height: 150px;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.02), 0 6px 12px rgba(0, 20, 30, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      transition: 0.2s;
+    }
+    .text-output p {
+      font-size: 1.2rem;
+      line-height: 1.7;
+      color: #0b1f30;
+      word-break: break-word;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+    .text-output .placeholder {
+      color: #8ba4bc;
+      font-style: italic;
+      font-weight: 300;
+      letter-spacing: 0.2px;
+    }
+    .text-output .interim {
+      color: #4b6f8f;
+      font-style: italic;
+      opacity: 0.8;
+    }
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .clear-btn, .copy-btn {
+      padding: 10px 22px;
+      border-radius: 40px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: 0.2s;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(2px);
+      color: #1f4a6e;
+    }
+    .clear-btn {
+      border-color: #b7cfe5;
+    }
+    .clear-btn:hover {
+      background: rgba(255, 255, 255, 0.8);
+      border-color: #6499cc;
+    }
+    .copy-btn {
+      background: #1f6caf;
+      border: none;
+      color: white;
+      box-shadow: 0 4px 8px rgba(28, 78, 128, 0.2);
+    }
+    .copy-btn:hover {
+      background: #2a7fc9;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(28, 78, 128, 0.3);
+    }
+    .copy-btn:active, .clear-btn:active {
+      transform: scale(0.96);
+    }
+    .footer-note {
+      margin-top: 20px;
+      font-size: 0.8rem;
+      color: #5b7997;
+      text-align: center;
+      border-top: 1px solid rgba(100, 140, 180, 0.15);
+      padding-top: 16px;
+      letter-spacing: 0.2px;
+    }
+    .footer-note span {
+      background: rgba(60, 120, 200, 0.06);
+      padding: 2px 14px;
+      border-radius: 40px;
+    }
+    .debug-hint {
+      font-size: 0.75rem;
+      color: #6a8aa8;
+      margin-top: 6px;
+      text-align: right;
+      opacity: 0.7;
+    }
+    @media (max-width: 480px) {
+      .card { padding: 20px 14px; }
+      h1 { font-size: 1.5rem; }
+      .mic-btn { width: 76px; height: 76px; font-size: 2rem; }
+      .lang-controls label { padding: 4px 10px 4px 6px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>
+    <span>🎙️ 语音转文字</span>
+  </h1>
+  <div class="sub">
+    ⚡ 优化防重复 · 中英文混合识别
+  </div>
+
+  <div class="lang-controls">
+    <label><input type="radio" name="lang" value="zh-CN" checked> 🇨🇳 中文</label>
+    <label><input type="radio" name="lang" value="en-US"> 🇺🇸 英文</label>
+    <label><input type="radio" name="lang" value="auto"> 🌐 自动</label>
+  </div>
+
+  <div class="mic-area">
+    <button class="mic-btn" id="micButton" aria-label="语音识别">🎤</button>
+    <div class="status-badge" id="statusDisplay"><span>●</span> 点击麦克风开始</div>
+  </div>
+
+  <div class="text-output" id="textOutput">
+    <p id="textContent" style="display: none;"></p>
+    <p class="placeholder" id="textPlaceholder">识别出的文字将显示在这里…</p>
+  </div>
+
+  <div class="action-row">
+    <button class="clear-btn" id="clearButton">🗑️ 清空</button>
+    <button class="copy-btn" id="copyButton">📋 复制</button>
+  </div>
+
+  <div class="footer-note">
+    <span>🔁 防重复机制 · 临时结果斜体显示</span>
+  </div>
+</div>
+
+<script>
+  (function() {
+    "use strict";
+
+    // DOM 引用
+    const micBtn = document.getElementById('micButton');
+    const statusDisplay = document.getElementById('statusDisplay');
+    const textPlaceholder = document.getElementById('textPlaceholder');
+    const textContent = document.getElementById('textContent');
+    const clearBtn = document.getElementById('clearButton');
+    const copyBtn = document.getElementById('copyButton');
+    const langRadios = document.querySelectorAll('input[name="lang"]');
+
+    // 状态变量
+    let recognition = null;
+    let isListening = false;
+    let finalTranscript = '';          // 已确认的文本 (永不重复追加)
+    let interimTranscript = '';        // 当前临时识别结果
+
+    // 用于防重复的缓存 (记录最后一次确认的片段, 避免重复追加)
+    let lastFinalChunk = '';
+
+    // 当前语言
+    let currentLang = 'zh-CN';
+
+    // ---------- 更新显示 ----------
+    function updateDisplay() {
+      let displayText = '';
+      if (finalTranscript) {
+        displayText = finalTranscript;
+      }
+      if (interimTranscript && interimTranscript.trim()) {
+        // 如果有final，加一个空格分隔
+        if (displayText) displayText += ' ';
+        displayText += `<span class="interim">${interimTranscript}</span>`;
+      }
+
+      if (displayText.trim() === '') {
+        textPlaceholder.style.display = 'block';
+        textContent.style.display = 'none';
+        textContent.innerHTML = '';
+      } else {
+        textPlaceholder.style.display = 'none';
+        textContent.style.display = 'block';
+        textContent.innerHTML = displayText;
+      }
+    }
+
+    // ---------- 处理识别结果 (核心防重复逻辑) ----------
+    function handleResult(event) {
+      let interim = '';
+      let final = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const transcript = result[0].transcript;
+        if (result.isFinal) {
+          final += transcript;
+        } else {
+          interim += transcript;
+        }
+      }
+
+      // 处理 final 结果: 去重追加
+      if (final) {
+        // 去除首尾空格，避免因为空格导致重复判断失误
+        const trimmedFinal = final.trim();
+        if (trimmedFinal && trimmedFinal !== lastFinalChunk) {
+          // 检查是否部分重复 (比如 "你好" 和 "你好吗" 这种情况，但避免 "你好你好" 这种完全重复)
+          // 简单策略: 如果 final 不是 lastFinalChunk 的子串，并且 lastFinalChunk 不是 final 的子串，则追加
+          // 但更稳妥: 如果 final 完全包含 lastFinalChunk 且长度更长，则替换掉最后的 chunk
+          if (lastFinalChunk && trimmedFinal.includes(lastFinalChunk) && trimmedFinal.length > lastFinalChunk.length) {
+            // 新final是旧final的扩展，替换掉最后的部分
+            // 但是这样会丢失之前可能不同的内容，所以更稳健：直接追加，但保证不重复
+            // 更好的方式：如果 trimmedFinal 与 lastFinalChunk 不同，则追加
+            // 但如果是 "你好" 后面跟 "你好吗"，我们应该追加 "你好吗" 而不是 "你好你好吗"
+            // 所以我们检查 trimmedFinal 是否以 lastFinalChunk 开头，如果是则只追加剩余部分
+            if (trimmedFinal.startsWith(lastFinalChunk)) {
+              const extra = trimmedFinal.slice(lastFinalChunk.length);
+              if (extra.trim()) {
+                finalTranscript += extra;
+              }
+              // 否则不追加
+            } else {
+              // 不是以 lastFinalChunk 开头，直接追加 (避免丢失)
+              finalTranscript += trimmedFinal;
+            }
+          } else if (lastFinalChunk && trimmedFinal.length < lastFinalChunk.length && lastFinalChunk.includes(trimmedFinal)) {
+            // 如果新的final是旧的子集，忽略 (可能识别修正)
+            // 不追加
+          } else {
+            // 正常追加
+            finalTranscript += trimmedFinal;
+          }
+          // 更新 lastFinalChunk 为最新的 final 片段 (但需要保留完整)
+          // 我们只保存最新的final片段，用于下一次比较
+          lastFinalChunk = trimmedFinal;
+        }
+        // 清空 interim (final 确认后，之前的 interim 就作废)
+        interim = '';
+      }
+
+      // 更新 interim (不管是否有final，interim都会更新)
+      if (interim) {
+        interimTranscript = interim.trim();
+      } else {
+        // 如果 final 被处理了，但 interim 为空，置空
+        if (final) {
+          interimTranscript = '';
+        }
+      }
+
+      // 更新界面
+      updateDisplay();
+    }
+
+    // ---------- 初始化识别器 ----------
+    function initRecognition() {
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        statusDisplay.innerHTML = '❌ 浏览器不支持语音识别，请使用 Chrome/Edge/Safari。';
+        micBtn.disabled = true;
+        return null;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new SpeechRecognition();
+
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.lang = currentLang;
+
+      // ---------- 事件绑定 ----------
+      rec.onstart = function() {
+        isListening = true;
+        micBtn.classList.add('listening');
+        micBtn.textContent = '⏹️';
+        statusDisplay.innerHTML = '🎧 正在聆听… 请说话';
+        // 如果没有任何文字，显示占位符 (但保留原有内容)
+        if (!finalTranscript && !interimTranscript) {
+          textPlaceholder.style.display = 'block';
+          textContent.style.display = 'none';
+        } else {
+          textPlaceholder.style.display = 'none';
+          textContent.style.display = 'block';
+        }
+        micBtn.disabled = false;
+      };
+
+      rec.onerror = function(event) {
+        console.warn('识别错误:', event.error);
+        let msg = '';
+        switch(event.error) {
+          case 'no-speech': msg = '🔇 没有检测到语音，请重试'; break;
+          case 'audio-capture': msg = '🎤 无法访问麦克风，请授权'; break;
+          case 'not-allowed': msg = '⛔ 麦克风权限被拒绝'; break;
+          case 'network': msg = '🌐 网络错误，请检查连接'; break;
+          case 'aborted': msg = '⏹️ 识别已停止'; break;
+          default: msg = `⚠️ 错误: ${event.error}`;
+        }
+        statusDisplay.innerHTML = msg;
+        if (event.error === 'not-allowed' || event.error === 'audio-capture') {
+          micBtn.disabled = true;
+        }
+        if (isListening) {
+          isListening = false;
+          micBtn.classList.remove('listening');
+          micBtn.textContent = '🎤';
+        }
+        if (!finalTranscript && !interimTranscript) {
+          textPlaceholder.style.display = 'block';
+          textContent.style.display = 'none';
+        }
+      };
+
+      rec.onend = function() {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+        if (!finalTranscript && !interimTranscript) {
+          textPlaceholder.style.display = 'block';
+          textContent.style.display = 'none';
+        }
+        // 如果状态显示还在聆听，更新为停止
+        if (statusDisplay.innerHTML.includes('聆听')) {
+          statusDisplay.innerHTML = '⏸️ 已停止';
+        }
+      };
+
+      rec.onresult = function(event) {
+        handleResult(event);
+      };
+
+      return rec;
+    }
+
+    // ---------- 重启识别器 (语言切换) ----------
+    function restartRecognition(newLang) {
+      if (recognition && isListening) {
+        try { recognition.stop(); } catch(e) {}
+      }
+      if (recognition) {
+        recognition = null;
+      }
+      currentLang = newLang;
+      recognition = initRecognition();
+      if (recognition) {
+        recognition.lang = currentLang;
+        updateDisplay();
+        statusDisplay.innerHTML = '🔄 语言已切换，点击麦克风开始';
+        // 重置 lastFinalChunk 避免跨语言混淆
+        lastFinalChunk = '';
+      }
+    }
+
+    // ---------- 语言切换事件 ----------
+    langRadios.forEach(radio => {
+      radio.addEventListener('change', function() {
+        if (this.checked) {
+          let langVal = this.value;
+          if (langVal === 'auto') langVal = '';
+          const newLang = langVal || 'zh-CN';
+          if (newLang !== currentLang) {
+            restartRecognition(newLang);
+          } else {
+            // 相同语言，但可能识别器未初始化
+            if (!recognition) {
+              recognition = initRecognition();
+              if (recognition) recognition.lang = currentLang;
+            }
+          }
+        }
+      });
+    });
+
+    // ---------- 麦克风按钮 ----------
+    micBtn.addEventListener('click', function() {
+      if (!recognition) {
+        recognition = initRecognition();
+        if (!recognition) {
+          statusDisplay.innerHTML = '❌ 浏览器不支持';
+          return;
+        }
+      }
+
+      if (isListening) {
+        try {
+          recognition.stop();
+        } catch(e) {
+          isListening = false;
+          micBtn.classList.remove('listening');
+          micBtn.textContent = '🎤';
+          statusDisplay.innerHTML = '⏹️ 已停止';
+        }
+        return;
+      }
+
+      try {
+        interimTranscript = '';
+        recognition.lang = currentLang;
+        recognition.start();
+      } catch (error) {
+        console.error('启动失败:', error);
+        statusDisplay.innerHTML = '⚠️ 启动失败: ' + error.message;
+        isListening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+      }
+    });
+
+    // ---------- 清空 ----------
+    clearBtn.addEventListener('click', function() {
+      finalTranscript = '';
+      interimTranscript = '';
+      lastFinalChunk = '';
+      updateDisplay();
+      if (!isListening) {
+        statusDisplay.innerHTML = '🗑️ 已清空';
+        setTimeout(() => {
+          if (!isListening) statusDisplay.innerHTML = '● 点击麦克风开始';
+        }, 1000);
+      } else {
+        statusDisplay.innerHTML = '🎧 正在聆听…';
+      }
+    });
+
+    // ---------- 复制 ----------
+    copyBtn.addEventListener('click', function() {
+      let textToCopy = finalTranscript + (interimTranscript ? ' ' + interimTranscript : '');
+      textToCopy = textToCopy.trim();
+      if (!textToCopy) {
+        alert('没有文字可复制');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          const orig = copyBtn.textContent;
+          copyBtn.textContent = '✅ 已复制!';
+          setTimeout(() => { copyBtn.textContent = orig; }, 1500);
+        }).catch(() => fallbackCopy(textToCopy));
+      } else {
+        fallbackCopy(textToCopy);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = '✅ 已复制!';
+        setTimeout(() => { copyBtn.textContent = orig; }, 1500);
+      } catch(e) {
+        alert('复制失败，请手动复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ---------- 初始化 ----------
+    window.addEventListener('load', function() {
+      const checked = document.querySelector('input[name="lang"]:checked');
+      if (checked) {
+        let val = checked.value;
+        if (val === 'auto') val = '';
+        currentLang = val || 'zh-CN';
+      } else {
+        currentLang = 'zh-CN';
+      }
+      recognition = initRecognition();
+      if (recognition) {
+        recognition.lang = currentLang;
+        statusDisplay.innerHTML = '● 点击麦克风开始';
+      } else {
+        statusDisplay.innerHTML = '❌ 浏览器不支持语音识别';
+        micBtn.disabled = true;
+      }
+      textPlaceholder.style.display = 'block';
+      textContent.style.display = 'none';
+    });
+
+  })();
+</script>
+</body>
+</html>
